@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -277,6 +278,7 @@ fun SettingsScreen(
     val convertForLimitedDac by AppSettings.convertForLimitedDac.collectAsStateWithLifecycle()
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
+    val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -427,9 +429,13 @@ fun SettingsScreen(
         }
     }
 
+    val settingsPageBackground =
+        if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFFF2F2F7)
+        else MaterialTheme.colorScheme.background
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(settingsPageBackground)
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
@@ -564,6 +570,12 @@ fun SettingsScreen(
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
+        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+        // The slider's last stop, one step past the largest fixed size, is
+        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
+        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
+        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
+        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
         if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
@@ -612,6 +624,27 @@ fun SettingsScreen(
                     checked = downloadLikedSongs,
                     onCheckedChange = AppSettings::setDownloadLikedSongs,
                     subtitle = stringResource(R.string.download_liked_songs_subtitle),
+                )
+            }
+            val songCacheLimitTitle = stringResource(R.string.song_cache_limit)
+            row(songCacheLimitTitle, "cache", "space", "unlimited") {
+                SliderRow(
+                    icon = SfIcons.Storage,
+                    title = songCacheLimitTitle,
+                    subtitle = when {
+                        cacheUnlimited -> stringResource(R.string.song_cache_unlimited_subtitle)
+                        cacheLimitMb > CACHE_WARNING_MB ->
+                            stringResource(R.string.song_cache_large_subtitle, cacheLimitLabel)
+                        else -> stringResource(R.string.song_cache_limit_subtitle)
+                    },
+                    value = cacheLimitLabel,
+                    sliderValue = cacheLimitMb.toFloat(),
+                    onSliderValue = {
+                        AppSettings.setAudioCacheLimitBytes(it.roundToInt().toLong() * 1024 * 1024)
+                    },
+                    valueRange = (AppSettings.DEFAULT_CACHE_LIMIT_BYTES / (1024 * 1024)).toFloat()..
+                        CACHE_UNLIMITED_STOP_MB.toFloat(),
+                    steps = 19,
                 )
             }
         }
@@ -747,6 +780,21 @@ fun SettingsScreen(
                         onCheckedChange = AppSettings::setLoudnessOffOnSpeaker,
                     )
                 }
+            }
+            val autoplayTitle = stringResource(R.string.autoplay)
+            row(autoplayTitle, "autoplay", "similar", "queue", "radio") {
+                SettingsRow(
+                    icon = SfIcons.PlayCircle,
+                    title = autoplayTitle,
+                    subtitle = stringResource(R.string.autoplay_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = autoplay,
+                            onCheckedChange = AppSettings::setAutoplay,
+                        )
+                    },
+                    onClick = { AppSettings.setAutoplay(!autoplay) },
+                )
             }
             // Automix decides its own length from each pair of tracks —
             // tempo, key, structure — so it replaces the manual slider rather
@@ -1503,12 +1551,6 @@ fun SettingsScreen(
             }
         }
 
-        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
-        // The slider's last stop, one step past the largest fixed size, is
-        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
-        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
-        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
-        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
         if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
@@ -1523,27 +1565,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowCacheFolder(!showCacheFolder) },
-                )
-            }
-            val songCacheLimitTitle = stringResource(R.string.song_cache_limit)
-            row(songCacheLimitTitle, "cache", "space", "unlimited") {
-                SliderRow(
-                    icon = SfIcons.Storage,
-                    title = songCacheLimitTitle,
-                    subtitle = when {
-                        cacheUnlimited -> stringResource(R.string.song_cache_unlimited_subtitle)
-                        cacheLimitMb > CACHE_WARNING_MB ->
-                            stringResource(R.string.song_cache_large_subtitle, cacheLimitLabel)
-                        else -> stringResource(R.string.song_cache_limit_subtitle)
-                    },
-                    value = cacheLimitLabel,
-                    sliderValue = cacheLimitMb.toFloat(),
-                    onSliderValue = {
-                        AppSettings.setAudioCacheLimitBytes(it.roundToInt().toLong() * 1024 * 1024)
-                    },
-                    valueRange = (AppSettings.DEFAULT_CACHE_LIMIT_BYTES / (1024 * 1024)).toFloat()..
-                        CACHE_UNLIMITED_STOP_MB.toFloat(),
-                    steps = 19,
                 )
             }
             val clearSongCacheTitle = stringResource(R.string.clear_song_cache)
@@ -1566,6 +1587,20 @@ fun SettingsScreen(
                         loader.memoryCache?.clear()
                         loader.diskCache?.clear()
                         Toast.makeText(context, context.getString(R.string.image_cache_cleared), Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+            val versionTitle = stringResource(R.string.version)
+            row(versionTitle, "version", "about", "build") {
+                SettingsRow(
+                    icon = SfIcons.Info,
+                    title = versionTitle,
+                    trailing = {
+                        Text(
+                            text = version,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     },
                 )
             }
@@ -2512,7 +2547,10 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(
+                if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF1C1C1E)
+                else Color.White,
+            ),
     ) {
         content()
     }

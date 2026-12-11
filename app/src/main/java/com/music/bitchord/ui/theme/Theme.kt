@@ -19,13 +19,13 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
-val AccentRed = Color(0xFFFA2D48)
+// Apple Music's signature red: the light-mode primary, and the fixed accent
+// for spots (Replay's rank badge) that want that specific red in either theme.
+val AccentRed = Color(0xFFFA243C)
 
 private val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
+    primary = Color(0xFFFF375F),
+    onPrimary = Color.White,
     background = Color.Black,
     onBackground = Color.White,
     surface = Color(0xFF0D0D0F),
@@ -36,7 +36,7 @@ private val DarkColors = darkColorScheme(
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color.Black,
+    primary = Color(0xFFFA243C),
     onPrimary = Color.White,
     background = Color.White,
     onBackground = Color.Black,

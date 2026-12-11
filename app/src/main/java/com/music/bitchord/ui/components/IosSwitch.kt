@@ -35,7 +35,7 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 
 /**
- * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
+ * The iOS 26 switch: a wide coral-red capsule and a white pill of a thumb, which
  * stretches a little toward where it is going while pressed.
  *
  * Plain drawing only — a track, a thumb, a shadow. Every settings page has a
@@ -82,8 +82,8 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
+            checked && dark -> Color(0xFFFF375F)
+            checked -> Color(0xFFFA243C)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
         label = "iosSwitchTrack",

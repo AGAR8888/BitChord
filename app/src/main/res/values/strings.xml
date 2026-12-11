@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">BitChord</string>
+    <string name="app_name">Music</string>
     <string name="playback_channel_name">Now playing</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Songs being saved to your Music folder</string>
@@ -23,6 +23,7 @@
     <string name="clear_search">Clear search</string>
     <string name="library">Library</string>
     <string name="radio">Radio</string>
+    <string name="mixes">Mixes</string>
     <string name="home">Home</string>
     <string name="play">Play</string>
     <string name="explore">Explore</string>
@@ -409,6 +410,9 @@
     <string name="hide_lyrics_preview">Hide Lyrics Preview</string>
     <string name="hide_lyrics_preview_subtitle">Hides the lyrics line on the main player screen</string>
     <string name="lyrics_sources">Lyrics sources</string>
+    <string name="autoplay">Autoplay</string>
+    <string name="autoplay_subtitle">Keep playing similar music when the queue runs out</string>
+    <string name="version">Version</string>
     <string name="song_cache_limit">Song cache limit</string>
     <string name="clear_song_cache">Clear song cache</string>
     <string name="clear_song_cache_subtitle">Frees space used by downloaded audio</string>

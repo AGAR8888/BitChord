@@ -66,6 +66,8 @@ fun ExploreScreen(
     pullState: PullToRefreshState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    /** Opens the mixes page; null hides its entry. The phone wires this from Explore. */
+    onMixesClick: (() -> Unit)? = null,
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
 ) {
@@ -96,6 +98,19 @@ fun ExploreScreen(
                                 top = 8.dp,
                                 bottom = 14.dp,
                             ),
+                        )
+                    }
+                }
+                if (onMixesClick != null) {
+                    item(key = "mixes") {
+                        Text(
+                            text = stringResource(Res.string.mixes),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onMixesClick() }
+                                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
                         )
                     }
                 }
