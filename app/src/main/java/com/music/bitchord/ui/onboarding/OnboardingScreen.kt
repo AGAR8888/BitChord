@@ -292,8 +292,6 @@ private fun PillButton(
     }
 }
 
-@Composable
-
 private const val PAGE_CONNECT = 1
 
 /** The account page keeps leaning into YouTube's red while it moves. */

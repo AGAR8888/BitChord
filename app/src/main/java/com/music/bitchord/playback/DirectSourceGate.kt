@@ -76,7 +76,7 @@ object DirectSourceGate {
     /**
      * Whether Direct Source Stream is on *and* has an addon to stream from.
      *
-/
+     */
     fun isActive(): Boolean =
         AppSettings.directSourceStream.value &&
             SourceResolver.directAddons().isNotEmpty()

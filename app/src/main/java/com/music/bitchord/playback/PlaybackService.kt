@@ -3768,6 +3768,21 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    /**
+     * Removes the unplayed AutoPlay tail and returns it in queue order for
+     * repeat-all to restore later.
+     */
+    private fun dropAutoplayTracksFromQueue(): List<MediaItem> {
+        val exoPlayer = player ?: return emptyList()
+        val dropped = mutableListOf<MediaItem>()
+        for (index in exoPlayer.mediaItemCount - 1 downTo exoPlayer.currentMediaItemIndex + 1) {
+            val item = exoPlayer.getMediaItemAt(index)
+            if (!item.fromAutoplay) continue
+            dropped += item
+            exoPlayer.removeMediaItem(index)
+        }
+        return dropped.reversed()
+    }
 
     /** Clears the queue's AutoPlay tail for the duration of repeat-all, keeping it to put back. */
     private fun stashAutoplayTracks() {
@@ -4177,7 +4192,7 @@ class PlaybackService : MediaLibraryService() {
         // "Sleep after this song": the queue moving on by itself is the
         // moment the track the user meant has finished. REPEAT counts
         // too, or the timer would never fire with repeat-one on.
-        if (ended && SleepTimer.afterTrack.value) {
+        if (previousEnded && SleepTimer.afterTrack.value) {
             pauseActiveForSleep()
             SleepTimer.cancel()
         }

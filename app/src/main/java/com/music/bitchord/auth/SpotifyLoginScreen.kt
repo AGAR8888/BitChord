@@ -24,6 +24,12 @@ import com.music.bitchord.data.web.QuietWebChromeClient
 private const val LOGIN_URL =
     "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
 
+private val WEBVIEW_VERSION_TOKEN = Regex("""Version/\d+(\.\d+)*\s*""")
+
+private const val FALLBACK_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 14; SM-S921U; Build/UP1A.231005.007) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36"
+
 private val SPOTIFY_COOKIE_URLS = listOf(
     "https://open.spotify.com",
     "https://accounts.spotify.com",
@@ -42,6 +48,15 @@ private fun hostMatches(uri: Uri?, suffixes: List<String>): Boolean {
 }
 
 private fun isLoginHost(uri: Uri?) = hostMatches(uri, LOGIN_HOST_SUFFIXES)
+
+internal fun browserUserAgent(platformUserAgent: String?): String {
+    val stripped = platformUserAgent
+        ?.replace("; wv", "")
+        ?.replace(WEBVIEW_VERSION_TOKEN, "")
+        ?.replace("  ", " ")
+        ?.trim()
+    return stripped?.takeIf { it.contains("Chrome/") } ?: FALLBACK_USER_AGENT
+}
 
 /**
  * Signs the login WebView out of Spotify. Disconnecting only forgot the
