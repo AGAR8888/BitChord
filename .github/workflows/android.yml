@@ -41,6 +41,20 @@ jobs:
           -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
           echo "::warning::The configured release keystore is missing or invalid; generating a new PKCS12 keystore."
           rm -f bitchord-release.jks
+          if [ -z "$KEY_ALIAS" ]; then
+            KEY_ALIAS="bitchord"
+          fi
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ "${#KEYSTORE_PASSWORD}" -lt 6 ] ||
+            [ -z "$KEY_PASSWORD" ] || [ "${#KEY_PASSWORD}" -lt 6 ]; then
+            KEYSTORE_PASSWORD="bitchord123"
+            KEY_PASSWORD="bitchord123"
+          fi
+          {
+            printf 'KEYSTORE_PASSWORD=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
+            printf 'KEY_ALIAS=%s\n' "$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+          effective_key_password="$KEY_PASSWORD"
           keytool -genkeypair \
             -storetype PKCS12 \
             -keystore bitchord-release.jks \
