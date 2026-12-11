@@ -78,11 +78,10 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.MESH_CYCLE_MILLIS
 import com.music.bitchord.ui.player.MeshPalette
-import com.music.bitchord.ui.player.WelcomeMeshPalettes
 import com.music.bitchord.ui.player.cyclingMeshPalette
 
 /**
- * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
+ * The welcome page: the YouTube sign-in.
  *
  * Shown once — to new installs and, because the flag it sets is new, to anyone
  * updating from a build without it. The second page is skipped for an account
@@ -95,19 +94,14 @@ import com.music.bitchord.ui.player.cyclingMeshPalette
 @Composable
 fun OnboardingScreen(
     signedIn: Boolean,
-    initialName: String,
-    /** Saves the party name. Called on Next, before the second page. */
-    onNameChosen: (String) -> Unit,
     /** Opens the Google sign-in. The caller finishes onboarding once it lands. */
     onSignIn: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
-    var name by rememberSaveable { mutableStateOf(initialName) }
+    var page by rememberSaveable { mutableIntStateOf(PAGE_CONNECT) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
@@ -116,7 +110,7 @@ fun OnboardingScreen(
 
     // The mesh never settles on one palette: each crossfade is as long as the
     // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
+    val palette = cyclingMeshPalette(ConnectPalettes)
 
     Box(
         modifier
@@ -166,19 +160,7 @@ fun OnboardingScreen(
         ) { shown ->
             OnboardingPage {
                 when (shown) {
-                    PAGE_NAME -> NamePage(
-                        name = name,
-                        onNameChange = { name = it.take(NAME_LIMIT) },
-                        onNext = next@{
-                            val chosen = name.trim()
-                            if (chosen.isEmpty()) return@next
-                            focusManager.clearFocus()
-                            onNameChosen(chosen)
-                            if (signedIn) onFinish() else page = PAGE_CONNECT
-                        },
-                    )
                     else -> ConnectPage(
-                        onBack = { page = PAGE_NAME },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
@@ -202,70 +184,13 @@ private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColumnScope.NamePage(
-    name: String,
-    onNameChange: (String) -> Unit,
-    onNext: () -> Unit,
-) {
-    // With the keyboard up there is room for the title or the logo, not both;
-    // the title is the one that says where you are.
-    val keyboardUp = WindowInsets.isImeVisible
-    AnimatedVisibility(
-        visible = !keyboardUp,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-    ) {
-        Column {
-            Spacer(Modifier.height(56.dp))
-            Image(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(width = 46.dp, height = 30.dp),
-            )
-        }
-    }
-    Spacer(Modifier.height(24.dp))
-    Title(stringResource(R.string.onboarding_title))
-
-    Spacer(Modifier.weight(1f))
-
-    Text(
-        text = stringResource(R.string.onboarding_name_prompt),
-        style = MaterialTheme.typography.titleMedium,
-        fontSize = 17.sp,
-        color = Color.White.copy(alpha = 0.78f),
-        modifier = Modifier.padding(start = 4.dp),
-    )
-    Spacer(Modifier.height(12.dp))
-    NameField(value = name, onValueChange = onNameChange, onDone = onNext)
-    Spacer(Modifier.height(10.dp))
-    Text(
-        text = stringResource(R.string.onboarding_name_footer),
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.55f),
-        modifier = Modifier.padding(horizontal = 4.dp),
-    )
-    Spacer(Modifier.height(28.dp))
-    PillButton(
-        label = stringResource(R.string.onboarding_next),
-        onClick = onNext,
-        enabled = name.isNotBlank(),
-        primary = true,
-    )
-    Spacer(Modifier.height(16.dp))
-}
 
 @Composable
 private fun ColumnScope.ConnectPage(
-    onBack: () -> Unit,
     onSignIn: () -> Unit,
     onSkip: () -> Unit,
 ) {
     Spacer(Modifier.height(16.dp))
-    BackButton(onBack)
-    Spacer(Modifier.height(20.dp))
     Title(stringResource(R.string.onboarding_connect_title))
     Spacer(Modifier.height(14.dp))
     Text(
@@ -313,51 +238,6 @@ private fun Title(text: String) {
     )
 }
 
-/**
- * The name, set in the heading's own face and weight so what you type reads
- * as part of the page rather than a form on top of it.
- */
-@Composable
-private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit) {
-    val style = MaterialTheme.typography.displayLarge.copy(
-        fontSize = 26.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.6).sp,
-        color = Color.White,
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 24.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        if (value.isEmpty()) {
-            Text(
-                text = stringResource(R.string.onboarding_name_hint),
-                style = style,
-                color = Color.White.copy(alpha = 0.38f),
-                maxLines = 1,
-            )
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = style,
-            cursorBrush = SolidColor(Color.White),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Next,
-            ),
-            keyboardActions = KeyboardActions(onNext = { onDone() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
 /**
  * A full-width capsule. Primary is white on the mesh, the way Apple Music's
@@ -413,31 +293,8 @@ private fun PillButton(
 }
 
 @Composable
-private fun BackButton(onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.16f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = BitChordIcons.ChevronRight,
-            contentDescription = stringResource(R.string.onboarding_back),
-            tint = Color.White,
-            modifier = Modifier
-                .size(18.dp)
-                .graphicsLayer { scaleX = -1f },
-        )
-    }
-}
 
-private const val PAGE_NAME = 0
 private const val PAGE_CONNECT = 1
-
-/** Long enough for a full name; the party server keeps the first 80. */
-private const val NAME_LIMIT = 40
 
 /** The account page keeps leaning into YouTube's red while it moves. */
 private val ConnectPalettes = listOf(

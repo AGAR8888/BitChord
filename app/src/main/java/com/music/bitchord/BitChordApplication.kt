@@ -34,9 +34,6 @@ import com.music.bitchord.playback.BoundedContextPersistence
 import com.music.bitchord.playback.OriginalVersion
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.AndroidStreamHooks
-import com.music.bitchord.data.listentogether.ListenTogether
-import com.music.bitchord.data.scrobbling.LastFM
-import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.SearchHistory
 import com.music.bitchord.data.sources.SourceRegistry
@@ -151,9 +148,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
-        // The durable scrobble queue: it has to be open before the first listen
-        // can be accepted, and delivery starts from the flush below.
-        ScrobbleRetry.install(this)
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
         com.music.bitchord.playback.smart.AutomixModels.install(this)
@@ -167,7 +161,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // mid-session is something the rest of the party never sees. The socket
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
-        ListenTogether.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
@@ -229,8 +222,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // Before anything could run a scheduled backup: its worker reads the
         // account and the schedule this loads.
         com.music.bitchord.data.backup.DriveBackup.init(this)
-        // Initialize LastFM with saved settings if available
-        initLastfm()
         // The public "apps open right now" count; see Presence.
         com.music.bitchord.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
@@ -245,10 +236,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             Downloads.reclaimOrphanedPackages(this@BitChordApplication)
             Downloads.reclaimOrphanedArtwork(this@BitChordApplication)
         }
-        // Listens queued before the app was killed go out now rather than
-        // waiting for the next play to trigger a flush. Off the joined thread:
-        // a service that is slow to answer must not delay the first frame.
-        ScrobbleRetry.flushAsync()
     }
 
     /**
@@ -341,20 +328,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             .any { java.io.File("$it/egl/libEGL_emulation.so").exists() }
     }
 
-    private fun initLastfm() {
-        val sessionKey = AppSettings.lastfmSessionKey.value
-        if (sessionKey.isBlank()) return
-        val endpoint = AppSettings.lastfmEndpoint.value.ifBlank { LastFM.DEFAULT_API_ENDPOINT }
-        val apiKey = AppSettings.lastfmApiKey.value.trim()
-        val secret = AppSettings.lastfmSecret.value.trim()
-        if (apiKey.isBlank() || secret.isBlank()) return
-        LastFM.configure(
-            endpoint = endpoint,
-            apiKey = apiKey,
-            secret = secret,
-            sessionKey = sessionKey,
-        )
-    }
 
     companion object {
         lateinit var authStore: AuthStore

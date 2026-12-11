@@ -1,9 +1,9 @@
 package com.music.bitchord.data.stats
 
 import android.content.Context
+import com.music.bitchord.BuildConfig
 import android.net.Uri
 import android.util.Log
-import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.model.SearchFilter
@@ -121,9 +121,9 @@ object ArtistFacts {
 
     private val ready: Boolean get() = this::file.isInitialized
 
-    /** Whether a genre chart can be drawn at all on this build and these settings. */
+    /** Whether a genre chart can be drawn at all. Genre tags came from Last.fm; with that gone, never. */
     val genresAvailable: Boolean
-        get() = AppSettings.replayGenres.value && BuildConfig.LASTFM_API_KEY.isNotBlank()
+        get() = false
 
     // ── Reading ─────────────────────────────────────────────────────────────
     //
@@ -189,10 +189,6 @@ object ArtistFacts {
                 runCatching { fetchCard(name) }
                     .onFailure { Log.w(TAG, "Artist lookup failed for $name", it) }
             }
-            if (genresAvailable && existing?.genres.isNullOrEmpty()) {
-                runCatching { fetchGenres(name) }
-                    .onFailure { Log.w(TAG, "Genre lookup failed for $name", it) }
-            }
             // Published straight away so an open Replay picks the answer up;
             // the disk copy follows on its own timer, above.
             _revision.value++
@@ -228,52 +224,7 @@ object ArtistFacts {
         dirty = true
     }
 
-    private fun fetchGenres(name: String) {
-        val url = "https://ws.audioscrobbler.com/2.0/?method=artist.gettoptags" +
-            "&artist=${Uri.encode(name)}" +
-            "&api_key=${Uri.encode(BuildConfig.LASTFM_API_KEY)}" +
-            "&autocorrect=1&format=json"
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-        val body = Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return
-            response.body?.string()
-        } ?: return
 
-        val tags = runCatching {
-            Json.parseToJsonElement(body).jsonObject["toptags"]
-                ?.jsonObject?.get("tag")?.jsonArray
-                ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
-        }.getOrNull().orEmpty()
-
-        val genres = tags.asSequence()
-            .mapNotNull { canonical(it) }
-            .distinct()
-            .take(MAX_GENRES_PER_ARTIST)
-            .toList()
-
-        val entry = known[key(name)] ?: StoredArtist(key = key(name))
-        known[key(name)] = entry.copy(genres = genres, genresAt = System.currentTimeMillis())
-        dirty = true
-    }
-
-    /**
-     * A tag as a genre, or null if it isn't one.
-     *
-     * Matched against [VOCABULARY] after normalising punctuation and a handful
-     * of spellings that are the same genre — "hip-hop" and "hip hop", "r&b" and
-     * "rnb" — because splitting one genre across two rows is the same failure as
-     * admitting "seen live", just less obvious on the page.
-     */
-    private fun canonical(tag: String): String? {
-        val cleaned = tag.trim().lowercase(Locale.ROOT)
-            .replace('-', ' ')
-            .replace("&", "and")
-            .replace(Regex("[^a-z0-9 ]"), "")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        if (cleaned.isEmpty()) return null
-        return VOCABULARY[cleaned] ?: VOCABULARY[ALIASES[cleaned] ?: return null]
-    }
 
     private fun key(artist: String): String = artist.trim().lowercase(Locale.ROOT)
 

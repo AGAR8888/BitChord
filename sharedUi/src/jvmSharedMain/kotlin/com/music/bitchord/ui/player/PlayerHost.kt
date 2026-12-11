@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.data.canvas.CanvasArtwork
-import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.model.Song
@@ -123,9 +122,6 @@ interface PlayerHost {
     /** The negotiated output format, as the pipeline row and the hi-res shine read it. */
     val outputFormat: StateFlow<OutputFormatUi>
 
-    /** The Listen Together party this device is in, as the player draws it. */
-    val party: StateFlow<PartyUi>
-
     suspend fun translateLyrics(
         trackId: String,
         lines: List<LyricLine>,
@@ -147,18 +143,6 @@ interface PlayerHost {
 
     /** Casting to a network receiver. Absent, and so never drawn, where the platform has none. */
     val castState: StateFlow<CastUi> get() = NoCast
-
-    /**
-     * The BitChord watch app as an output: the watch plays the queue the way a
-     * Cast receiver does. Absent, and so never drawn, where there is no watch.
-     */
-    val watchOutput: StateFlow<WatchOutputUi> get() = NoWatch
-
-    /** The output drawer opening: look for a watch in reach again. */
-    fun refreshWatchOutput() = Unit
-
-    /** Make the watch the speaker. */
-    fun selectWatchOutput() = Unit
 
     /** The device picker the output drawer's Cast row opens, in the pipeline dialog's card. */
     @Composable
@@ -226,18 +210,6 @@ internal fun MusicVideoSurface(
     onRenderedChanged: (Boolean) -> Unit = {},
 ) = PlayerPlatform.host.MusicVideo(videoId, fit, onRenderedChanged, modifier)
 
-private val NoWatch = MutableStateFlow(WatchOutputUi())
-
-/** What the output drawer needs to draw the watch's row. */
-data class WatchOutputUi(
-    /** A watch with BitChord on it is in reach. False (and not [active]) hides the row. */
-    val available: Boolean = false,
-    /** What the watch calls itself; the drawer has a generic name for when it says nothing. */
-    val name: String? = null,
-    /** The watch is the speaker. */
-    val active: Boolean = false,
-)
-
 /** What the output drawer needs to know about casting to draw its row. */
 data class CastUi(
     /** Whether this device can cast at all. False hides the row. */
@@ -293,8 +265,6 @@ interface PlayerSettingsSource {
     val showNerdStats: StateFlow<Boolean>
     /** Whether the "Best Part" button is offered on the artwork. */
     val showBestPart: StateFlow<Boolean>
-    /** Whether the output / Listen Together pill sits under the transport. */
-    val showListenTogetherButton: StateFlow<Boolean>
     val smartAnalysis: StateFlow<SmartAnalysis>
     /**
      * Automix's detailed stats line — both songs' analysis, then the planned
@@ -381,14 +351,6 @@ data class OutputFormatUi(
      * it can't take the track's own. As good as this DAC gets, but not bit-perfect.
      */
     val dacLimited: Boolean = false,
-)
-
-data class PartyUi(
-    val inParty: Boolean = false,
-    val controlsLocked: Boolean = false,
-    val members: List<PartyMember> = emptyList(),
-    val you: PartyMember? = null,
-    val code: String? = null,
 )
 
 sealed interface LyricsTranslationResult {

@@ -341,11 +341,6 @@ internal fun InlineQueue(
     queue: List<Song>,
     currentIndex: Int,
     autoplayEnabled: Boolean,
-    /**
-     * Read-only: the party's running order is the host's while this is set, so
-     * the queue is here to be looked at and scrolled, not worked.
-     */
-    controlsLocked: Boolean,
     hazeState: HazeState,
     onJumpTo: (Int) -> Unit,
     onRemove: (Int) -> Unit,
@@ -399,7 +394,7 @@ internal fun InlineQueue(
         selectionState.retain(allTracks)
         if (selectionState.active) drag.held?.let { drag.end(it.key) }
     }
-    val swipesEnabled = !controlsLocked && !selectionState.active && gesturesEnabled && drag.held == null
+    val swipesEnabled = !selectionState.active && gesturesEnabled && drag.held == null
     fun addAll(rows: List<QueueTrack>) {
         if (!selectionState.active && rows.isNotEmpty()) onAddAllToPlaylist?.invoke(rows.map { it.song })
     }
@@ -528,10 +523,10 @@ internal fun InlineQueue(
                 Text(
                     text = stringResource(Res.string.queue_select),
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = if (controlsLocked) 0.25f else 0.75f),
+                    color = Color.White.copy(alpha = 0.75f),
                     modifier = Modifier
                         .clip(RoundedCornerShape(percent = 50))
-                        .clickable(enabled = !controlsLocked, onClick = selectionState::start)
+                        .clickable(onClick = selectionState::start)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -569,7 +564,7 @@ internal fun InlineQueue(
                         title = stringResource(Res.string.previously_played),
                         modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
                     ) {
-                        if (!selectionState.active) if (canAddAll) QueueAddAllButton(controlsLocked) { addAll(tracks.history) }
+                        if (!selectionState.active) if (canAddAll) QueueAddAllButton(false) { addAll(tracks.history) }
                     }
                 }
                 if (tracks.history.isNotEmpty()) {
@@ -578,7 +573,7 @@ internal fun InlineQueue(
                             track = track,
                             onClick = { jumpTo(track.timelineIndex) },
                             onLongPress = { onSongMenu(track.timelineIndex, track.song) },
-                            locked = controlsLocked,
+                            locked = false,
                             selection = selectionState,
                             swipesEnabled = swipesEnabled,
                             reduceAnimation = reduceAnimation,
@@ -600,16 +595,16 @@ internal fun InlineQueue(
                         if (!selectionState.active) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (canAddAll) {
-                                    QueueAddAllButton(controlsLocked) { addAll(tracks.user) }
+                                    QueueAddAllButton(false) { addAll(tracks.user) }
                                     Spacer(Modifier.width(4.dp))
                                 }
-                                QueueClearButton(MaterialTheme.typography.labelLarge, controlsLocked, onClear)
+                                QueueClearButton(MaterialTheme.typography.labelLarge, false, onClear)
                             }
                         }
                     }
                 }
                 if (tracks.user.isNotEmpty()) {
-                    queueSection(tracks.user, QueueSection.USER, drag, controlsLocked, jumpTo, onSongMenu,
+                    queueSection(tracks.user, QueueSection.USER, drag, false, jumpTo, onSongMenu,
                         swipesEnabled, reduceAnimation, canCommitSwipe, commitSwipe, selectionState)
                 }
                 queueHeadingItem(
@@ -624,11 +619,11 @@ internal fun InlineQueue(
                         },
                         modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
                     ) {
-                        if (!selectionState.active) if (canAddAll) QueueAddAllButton(controlsLocked) { addAll(tracks.context) }
+                        if (!selectionState.active) if (canAddAll) QueueAddAllButton(false) { addAll(tracks.context) }
                     }
                 }
                 if (tracks.context.isNotEmpty()) {
-                    queueSection(tracks.context, QueueSection.CONTEXT, drag, controlsLocked, jumpTo, onSongMenu,
+                    queueSection(tracks.context, QueueSection.CONTEXT, drag, false, jumpTo, onSongMenu,
                         swipesEnabled, reduceAnimation, canCommitSwipe, commitSwipe, selectionState)
                 }
                 queueHeadingItem(
@@ -637,12 +632,12 @@ internal fun InlineQueue(
                 ) {
                     AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty()) {
                         if (canAddAll && !selectionState.active && tracks.autoplay.isNotEmpty()) {
-                            QueueAddAllButton(controlsLocked) { addAll(tracks.autoplay) }
+                            QueueAddAllButton(false) { addAll(tracks.autoplay) }
                         }
                     }
                 }
                 if (autoplayEnabled || tracks.autoplay.isNotEmpty()) {
-                    queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, jumpTo, onSongMenu,
+                    queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, false, jumpTo, onSongMenu,
                         swipesEnabled, reduceAnimation, canCommitSwipe, commitSwipe, selectionState)
                 }
             }
@@ -1001,7 +996,7 @@ private class QueueDrag(private val listState: LazyListState) {
     var tracks = QueueTracks.EMPTY
     var onMove: (Int, Int) -> Unit = { _, _ -> }
 
-    /** See [PartySync.beginQueueDrag]: a jam hears about the reorder once, on drop. */
+    /** A jam hears about the reorder once, on drop. */
     var onActiveChange: (Boolean) -> Unit = {}
 
     /** [QUEUE_EDGE_SCROLL_ZONE] and [QUEUE_EDGE_SCROLL_SPEED], in pixels. */

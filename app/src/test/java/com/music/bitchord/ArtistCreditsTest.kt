@@ -5,7 +5,7 @@ import com.music.bitchord.data.model.ArtistNameIndex
 import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.completeArtistCredits
 import com.music.bitchord.data.model.creditSegments
-import com.music.bitchord.data.scrobbling.primaryArtist
+import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.ui.player.artistCredits
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -100,7 +100,7 @@ class ArtistCreditsTest {
             assertTrue("no credits parsed from: $line", credits.isNotEmpty())
             assertEquals(
                 "lead credit disagrees with primaryArtist for: $line",
-                line.primaryArtist(),
+                ListeningStats.primaryArtist(line),
                 credits.first().name,
             )
         }
