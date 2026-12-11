@@ -1784,6 +1784,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_CACHE_FOLDER, value).apply()
     }
 
+    fun setSpotifySpdcToken(value: String) {
+        spotifySpdcToken.value = value
+        putSecret(KEY_SPOTIFY_SPDC_TOKEN, value)
+    }
+
     fun setReplayGenres(value: Boolean) {
         replayGenres.value = value
         prefs.edit().putBoolean(KEY_REPLAY_GENRES, value).apply()
