@@ -709,6 +709,7 @@ object AppSettings {
      * to look inside.
      */
     val showCacheFolder = MutableStateFlow(false)
+    val spotifySpdcToken = MutableStateFlow("")
 
     // ── Replay ──────────────────────────────────────────────────────────────
 
