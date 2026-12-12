@@ -12,6 +12,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,14 +33,21 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -121,6 +129,7 @@ fun LibraryScreen(
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
+    var libraryMenuExpanded by remember { mutableStateOf(false) }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -134,12 +143,43 @@ fun LibraryScreen(
         ) {
             if (showTitle) {
                 item {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.library),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onImportSpotifyPlaylist != null) {
+                            Box {
+                                IconButton(
+                                    onClick = { libraryMenuExpanded = true },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(Res.string.more),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = libraryMenuExpanded,
+                                    onDismissRequest = { libraryMenuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.import_spotify)) },
+                                        onClick = {
+                                            libraryMenuExpanded = false
+                                            onImportSpotifyPlaylist()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             item(key = "replay") { replay() }
@@ -165,7 +205,6 @@ fun LibraryScreen(
                         onItemClick = onShelfItemClick,
                         onItemLongPress = onShelfItemLongPress,
                         onNewPlaylist = onNewPlaylist,
-                        onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                         onShowAll = { onShowAll(emptyPlaylists) },
                     )
                 }
@@ -197,7 +236,6 @@ fun LibraryScreen(
                                 onItemClick = onShelfItemClick,
                                 onItemLongPress = onShelfItemLongPress,
                                 onNewPlaylist = onNewPlaylist,
-                                onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                                 onShowAll = { onShowAll(emptyPlaylists) },
                             )
                         }
@@ -211,7 +249,6 @@ fun LibraryScreen(
                                     onItemClick = onShelfItemClick,
                                     onItemLongPress = onShelfItemLongPress,
                                     onNewPlaylist = onNewPlaylist,
-                                    onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                                     onShowAll = { onShowAll(pinnedFirst) },
                                     pinnedPlaylists = pinnedPlaylists,
                                 )
@@ -310,28 +347,16 @@ private fun PlaylistShelf(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
     onNewPlaylist: () -> Unit,
-    onImportSpotifyPlaylist: (() -> Unit)? = null,
     onShowAll: () -> Unit,
     pinnedPlaylists: List<String> = emptyList(),
 ) {
     val creationCards: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING)) {
-            NewShelfCard(
-                icon = BitChordIcons.Plus,
-                label = stringResource(Res.string.new_playlist),
-                subtitle = stringResource(Res.string.saved_to_youtube_music),
-                onClick = onNewPlaylist,
-            )
-            if (onImportSpotifyPlaylist != null) {
-                NewShelfCard(
-                    icon = BitChordIcons.Download,
-                    label = stringResource(Res.string.import_spotify),
-                    subtitle = stringResource(Res.string.import_spotify_subtitle),
-                    onClick = onImportSpotifyPlaylist,
-                    logo = Res.drawable.spotify_logo,
-                )
-            }
-        }
+        NewShelfCard(
+            icon = BitChordIcons.Plus,
+            label = stringResource(Res.string.new_playlist),
+            subtitle = stringResource(Res.string.saved_to_youtube_music),
+            onClick = onNewPlaylist,
+        )
     }
 
     val hasPlaylists = shelf.items.isNotEmpty()

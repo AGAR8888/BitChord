@@ -125,7 +125,7 @@ fun AccountChannelDialog(
                         loading && channels.isEmpty() -> "Looking up your channels…"
                         channels.isEmpty() ->
                             "Couldn't list this account's channels. You can still pick " +
-                                "one in YouTube Music itself."
+                                "one in Library itself."
                         else ->
                             "Your library, likes and history come from the channel " +
                                 "you pick here."
@@ -166,7 +166,7 @@ fun AccountChannelDialog(
             // and picking there means the session is read from a page already
             // showing the chosen channel rather than assembled from ids.
             AlertAction(
-                label = "Choose in YouTube Music",
+                label = "Choose in Library",
                 emphasised = channels.isEmpty(),
                 onClick = onChooseInYouTube,
             )
