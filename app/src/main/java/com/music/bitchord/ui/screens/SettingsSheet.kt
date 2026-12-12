@@ -88,6 +88,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -132,8 +133,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.AppIcon
+import com.music.bitchord.BuildConfig
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
@@ -168,8 +171,12 @@ import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.download.DownloadedSongExporter
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -275,6 +282,7 @@ fun SettingsScreen(
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val autoplay by AppSettings.autoplay.collectAsStateWithLifecycle()
+    val autoPlayOnBluetoothConnect by AppSettings.autoPlayOnBluetoothConnect.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -329,6 +337,9 @@ fun SettingsScreen(
     // result reports itself under the word "Export".
     var exportStatus by remember { mutableStateOf<String?>(null) }
     var importStatus by remember { mutableStateOf<String?>(null) }
+    var downloadedExportProgress by remember { mutableStateOf<DownloadedSongExporter.Progress?>(null) }
+    var downloadedExportMessage by remember { mutableStateOf<String?>(null) }
+    var exportingDownloadedSongs by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
@@ -341,6 +352,19 @@ fun SettingsScreen(
     ) {
         showPerformanceConfirmation = true
     }
+    val bluetoothConnectPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            AppSettings.setAutoPlayOnBluetoothConnect(true)
+        } else {
+            Toast.makeText(
+                context,
+                context.getString(R.string.bluetooth_connect_permission_required),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
     val localMusicFolderPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { folder ->
@@ -352,6 +376,46 @@ fun SettingsScreen(
             )
         }
         AppSettings.setLocalMusicFolderUri(folder.toString())
+    }
+    val downloadedSongsFolderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { folder ->
+        if (folder == null) return@rememberLauncherForActivityResult
+        backupScope.launch {
+            exportingDownloadedSongs = true
+            downloadedExportMessage = null
+            downloadedExportProgress = null
+            try {
+                val result = DownloadedSongExporter.export(context, folder) { progress ->
+                    withContext(Dispatchers.Main.immediate) {
+                        downloadedExportProgress = progress
+                    }
+                }
+                downloadedExportMessage = if (result.exported == 0 && result.failures.isEmpty()) {
+                    context.getString(R.string.export_downloads_empty)
+                } else {
+                    val summary = context.getString(
+                        R.string.export_downloads_complete,
+                        result.exported,
+                        result.playlists,
+                        result.failures.size,
+                    )
+                    val firstFailure = result.failures.firstOrNull()
+                        ?.let { "${it.track}: ${it.reason}" }
+                    if (firstFailure == null) summary else "$summary $firstFailure"
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                downloadedExportMessage = context.getString(
+                    R.string.export_downloads_failed,
+                    failure.message ?: context.getString(R.string.unknown_error),
+                )
+            } finally {
+                exportingDownloadedSongs = false
+                downloadedExportProgress = null
+            }
+        }
     }
 
     /**
@@ -583,6 +647,46 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_QUALITY) },
                 )
             }
+            val exportDownloadedTitle = stringResource(R.string.export_downloaded_songs)
+            row(exportDownloadedTitle, "copy", "audio files", "folder", "storage") {
+                val progress = downloadedExportProgress
+                val exportSubtitle = when {
+                    exportingDownloadedSongs && progress != null -> context.getString(
+                        R.string.export_downloads_progress,
+                        progress.completed.coerceAtMost(progress.total),
+                        progress.total,
+                    )
+                    exportingDownloadedSongs -> context.getString(R.string.export_downloads_starting)
+                    else -> downloadedExportMessage ?: stringResource(R.string.export_downloaded_songs_subtitle)
+                }
+                SettingsRow(
+                    icon = Icons.Rounded.FileDownload,
+                    title = exportDownloadedTitle,
+                    subtitleContent = {
+                        Column {
+                            Text(
+                                text = exportSubtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (exportingDownloadedSongs && progress != null && progress.total > 0) {
+                                LinearProgressIndicator(
+                                    progress = {
+                                        (progress.completed.toFloat() / progress.total).coerceIn(0f, 1f)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                )
+                            }
+                        }
+                    },
+                    enabled = !exportingDownloadedSongs,
+                    onClick = { downloadedSongsFolderPicker.launch(null) },
+                )
+            }
             // Reads as part of Download quality above it, not as a setting
             // of its own — same treatment as Play animated cover over
             // cellular gets under Animated cover art.
@@ -790,6 +894,29 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAutoplay(!autoplay) },
+                )
+            }
+            val bluetoothAutoplayTitle = stringResource(R.string.auto_play_bluetooth_connect)
+            row(bluetoothAutoplayTitle, "bluetooth", "earbuds", "headphones", "car") {
+                SettingsSubRow(
+                    title = bluetoothAutoplayTitle,
+                    subtitle = stringResource(R.string.auto_play_bluetooth_connect_subtitle),
+                    checked = autoPlayOnBluetoothConnect,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            AppSettings.setAutoPlayOnBluetoothConnect(false)
+                        } else if (
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                            android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) {
+                            AppSettings.setAutoPlayOnBluetoothConnect(true)
+                        } else {
+                            bluetoothConnectPermissionLauncher.launch(
+                                android.Manifest.permission.BLUETOOTH_CONNECT,
+                            )
+                        }
+                    },
                 )
             }
             // Automix decides its own length from each pair of tracks —
@@ -1909,15 +2036,34 @@ fun SettingsScreen(
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
-        Text(
-            text = "Apple Music $version",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 8.dp),
-        )
+            Text(
+                text = stringResource(R.string.developer_credit),
+                style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline),
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/AGAR8888/BitChord")),
+                        )
+                    }
+                    .padding(top = 24.dp),
+            )
+            Text(
+                text = stringResource(
+                    R.string.version_build_info,
+                    version,
+                    BuildConfig.VERSION_CODE,
+                    BuildConfig.BUILD_TYPE,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 8.dp),
+            )
         }
     }
 

@@ -12,41 +12,37 @@ class UpdateAssetSelectionTest {
     private val release = Json.parseToJsonElement(
         """
         {"assets":[
-          {"name":"BitChord-v1.9.1.apk","browser_download_url":"https://x/universal","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100},
-          {"name":"BitChord-v1.9.1_arm64-v8a.apk","browser_download_url":"https://x/arm64","state":"uploaded","digest":"sha256:${"b".repeat(64)}","size":70},
-          {"name":"BitChord-v1.9.1_armeabi-v7a.apk","browser_download_url":"https://x/arm","state":"uploaded","digest":"sha256:${"c".repeat(64)}","size":60},
-          {"name":"BitChordTV-v1.9.1.apk","browser_download_url":"https://x/tv","state":"uploaded","digest":"sha256:${"d".repeat(64)}","size":90}
+          {"name":"app-prod-release.apk","browser_download_url":"https://x/prod","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100},
+          {"name":"app-dev-release.apk","browser_download_url":"https://x/dev","state":"uploaded","digest":"sha256:${"b".repeat(64)}","size":70}
         ]}
         """.trimIndent(),
     ).jsonObject
 
     @Test
-    fun `the device ABI split wins over the universal APK`() {
-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a", "armeabi-v7a"), "BitChord-")
-        assertEquals("BitChord-v1.9.1_arm64-v8a.apk", asset?.name)
-        assertEquals("https://x/arm64", asset?.url)
-        assertEquals("b".repeat(64), asset?.sha256)
-        assertEquals(70L, asset?.size)
-    }
-
-    @Test
-    fun `the universal APK is the fallback when no ABI matches`() {
-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("x86_64"), "BitChord-")
-        assertEquals("BitChord-v1.9.1.apk", asset?.name)
-    }
-
-    @Test
-    fun `the TV APK is never selected by the phone prefix`() {
-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "BitChord-")
-        assertEquals("BitChord-v1.9.1_arm64-v8a.apk", asset?.name)
+    fun `the production release APK is selected instead of the dev APK`() {
+        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "app-prod-release")
+        assertEquals("app-prod-release.apk", asset?.name)
+        assertEquals("https://x/prod", asset?.url)
+        assertEquals("a".repeat(64), asset?.sha256)
+        assertEquals(100L, asset?.size)
         assertNull(AppUpdateChecker.selectUpdateApk(release, emptyList(), "NoSuchPrefix-"))
     }
 
     @Test
     fun `a different or unreadable package is refused, never thrown`() {
-        assertEquals(true, AppUpdateChecker.isExpectedPackage("com.music.bitchord", "com.music.bitchord"))
+        assertEquals(true, AppUpdateChecker.isExpectedPackage("com.agar8888.applemusic", "com.agar8888.applemusic"))
         // A dev build offered the release APK.
-        assertEquals(false, AppUpdateChecker.isExpectedPackage("com.music.bitchord", "com.dev.bitchord"))
-        assertEquals(false, AppUpdateChecker.isExpectedPackage(null, "com.music.bitchord"))
+        assertEquals(false, AppUpdateChecker.isExpectedPackage("com.agar8888.applemusic", "com.agar8888.applemusic.dev"))
+        assertEquals(false, AppUpdateChecker.isExpectedPackage(null, "com.agar8888.applemusic"))
+    }
+
+    @Test
+    fun `release tags expose the GitHub run number used as the app version code`() {
+        assertEquals(48, AppUpdateChecker.releaseRunNumber("v1.0.48"))
+        assertEquals(null, AppUpdateChecker.releaseRunNumber("v1.0.latest"))
+        assertEquals(null, AppUpdateChecker.releaseRunNumber("v1.1.48"))
+        assertEquals(true, AppUpdateChecker.isNewerRelease("v1.0.49", 48))
+        assertEquals(false, AppUpdateChecker.isNewerRelease("v1.0.48", 48))
+        assertEquals(false, AppUpdateChecker.isNewerRelease("v1.0.latest", 48))
     }
 }

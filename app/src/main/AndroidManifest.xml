@@ -22,11 +22,11 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <!--
-      Asked for only when the output picker is first opened, and only on API 31+
-      where it exists. Without it a paired headset is listed by the audio
-      framework under a generic name rather than its own, which turns a list of
-      places to send the music into a list of things called "Bluetooth".
-      Everything else in the app works without it.
+      Asked for when the output picker is first opened or Bluetooth auto-play is
+      enabled, and only on API 31+ where it exists. Without it a paired headset
+      is listed by the audio framework under a generic name rather than its own,
+      which turns a list of places to send the music into a list of things
+      called "Bluetooth".
     -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!--
@@ -592,6 +592,14 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".playback.BluetoothAutoPlayReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
             android:exported="true">

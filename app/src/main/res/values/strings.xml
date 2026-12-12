@@ -412,7 +412,12 @@
     <string name="lyrics_sources">Lyrics sources</string>
     <string name="autoplay">Autoplay</string>
     <string name="autoplay_subtitle">Keep playing similar music when the queue runs out</string>
+    <string name="auto_play_bluetooth_connect">Auto-play on Bluetooth connect</string>
+    <string name="auto_play_bluetooth_connect_subtitle">Resume the queue or shuffle downloaded or liked songs when an audio device connects.</string>
+    <string name="bluetooth_connect_permission_required">Bluetooth permission is needed for automatic playback.</string>
     <string name="version">Version</string>
+    <string name="developer_credit">Maintained &amp; Developed by Mahakal</string>
+    <string name="version_build_info">Apple Music %1$s · build %2$d (%3$s)</string>
     <string name="song_cache_limit">Song cache limit</string>
     <string name="clear_song_cache">Clear song cache</string>
     <string name="clear_song_cache_subtitle">Frees space used by downloaded audio</string>
@@ -972,6 +977,13 @@
     <string name="miscellaneous_footer">When enabled, closing the app from the recent apps screen will also stop music playback.</string>
 
     <string name="export_compatible_downloads">Export compatible downloads</string>
+    <string name="export_downloaded_songs">Export downloaded songs</string>
+    <string name="export_downloaded_songs_subtitle">Copy downloaded audio to a folder you choose.</string>
+    <string name="export_downloads_starting">Preparing downloaded tracks…</string>
+    <string name="export_downloads_progress">Exporting %1$d of %2$d tracks</string>
+    <string name="export_downloads_empty">No downloaded tracks to export.</string>
+    <string name="export_downloads_complete">Exported %1$d tracks · %2$d playlists · %3$d skipped.</string>
+    <string name="export_downloads_failed">Export failed: %1$s</string>
     <string name="sync_downloaded_playlists">Keep playlists updated</string>
     <string name="sync_downloaded_playlists_subtitle">Checks twice a day and downloads songs newly added to your downloaded playlists</string>
     <string name="download_liked_songs">Download liked songs</string>

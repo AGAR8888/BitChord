@@ -1,8 +1,10 @@
 package com.music.bitchord.playback
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -611,7 +613,19 @@ class PlaybackService : MediaLibraryService() {
             if (removedDevices.any { it.id == AudioRouting.selectedId.value }) {
                 AudioRouting.forget()
             }
+            val activeBluetoothOutputRemoved = removedDevices.any {
+                it.id == AudioOutputStatus.current.value.activeDeviceId && isBluetoothAudioOutput(it)
+            }
+            if (activeBluetoothOutputRemoved) pauseForDisconnectedAudioOutput()
             requestOutputReconfiguration()
+        }
+    }
+
+    private val audioNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                pauseForDisconnectedAudioOutput()
+            }
         }
     }
 
@@ -1794,6 +1808,7 @@ class PlaybackService : MediaLibraryService() {
         // through, and again at every handoff.
         sparePlayer.audioSessionId = exoPlayer.audioSessionId
         audioManager?.registerAudioDeviceCallback(outputDeviceCallback, null)
+        registerAudioNoisyReceiver()
         applyOutputRoute()
 
         AppSettings.audioSessionId.value = exoPlayer.audioSessionId
@@ -7673,6 +7688,31 @@ class PlaybackService : MediaLibraryService() {
         spare?.let(body)
     }
 
+    private fun registerAudioNoisyReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(audioNoisyReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(audioNoisyReceiver, filter)
+        }
+    }
+
+    private fun isBluetoothAudioOutput(device: AudioDeviceInfo): Boolean = when (device.type) {
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        -> true
+        else -> false
+    }
+
+    private fun pauseForDisconnectedAudioOutput() {
+        eachPlayer { it.pause() }
+    }
+
     private fun observeSettings() {
         scope.launch {
             AppSettings.autoMixArtwork.collect {
@@ -7979,6 +8019,7 @@ class PlaybackService : MediaLibraryService() {
         closeAudioEffectSession()
         bluetoothTracker.stop()
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
+        runCatching { unregisterReceiver(audioNoisyReceiver) }
         player?.let {
             saveQueueSnapshot(it)
             savePlaybackState(it)
@@ -9190,14 +9231,37 @@ class PlaybackService : MediaLibraryService() {
             // 2. Fallback to local downloaded songs (offline-ready). Capped, as is
             // the device library below: this answers a headset's play button
             // with nothing queued, which has no use for the whole collection.
+            val autoPlayBluetooth = AppSettings.autoPlayOnBluetoothConnect.value
             val downloaded = Downloads.getDownloadedSongs(this@PlaybackService)
             if (downloaded.isNotEmpty()) {
-                val items = downloaded.take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT).map { it.toMediaItem() }
+                val songs = if (autoPlayBluetooth) {
+                    downloaded.shuffled().take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
+                } else {
+                    downloaded.take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
+                }
+                val items = songs.map { it.toMediaItem() }
                 return@future MediaSession.MediaItemsWithStartPosition(
                     ImmutableList.copyOf(items),
                     0,
                     0L,
                 )
+            }
+
+            if (autoPlayBluetooth) {
+                val offlineLiked = OfflinePlaylists.get(
+                    OfflinePlaylists.PREFIX + OfflinePlaylists.LIKED_ID,
+                )?.songs.orEmpty()
+                val liked = offlineLiked.ifEmpty { cachedLikedSongs() }
+                if (liked.isNotEmpty()) {
+                    val items = liked.shuffled()
+                        .take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
+                        .map { it.toMediaItem() }
+                    return@future MediaSession.MediaItemsWithStartPosition(
+                        ImmutableList.copyOf(items),
+                        0,
+                        0L,
+                    )
+                }
             }
 
             // 3. Fallback to device local music

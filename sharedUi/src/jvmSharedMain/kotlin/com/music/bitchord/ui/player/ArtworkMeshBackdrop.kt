@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.LocalPlatformContext
@@ -58,7 +60,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -91,7 +96,10 @@ import kotlin.random.Random
  * as the old backdrop draws — would be thirty-six full-screen radial gradients.
  */
 @Immutable
-class ArtworkMesh internal constructor(internal val image: ImageBitmap)
+class ArtworkMesh internal constructor(
+    internal val image: ImageBitmap,
+    internal val glowColors: List<Color>,
+)
 
 /**
  * One pre-blurred bitmap for the full-cover player backdrop.
@@ -423,6 +431,19 @@ internal fun ArtworkMeshBackdrop(
     directSelection: Pair<Long, QueueEntryIdentity>? = null, directStill: Boolean = false,
 ) {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val glowPhase = remember { Animatable(0f) }
+    LaunchedEffect(reduceAnimation) {
+        if (reduceAnimation) {
+            glowPhase.snapTo(0f)
+        } else {
+            while (true) {
+                glowPhase.animateTo(
+                    targetValue = glowPhase.value + (2 * PI).toFloat(),
+                    animationSpec = tween(32_000, easing = LinearEasing),
+                )
+            }
+        }
+    }
 
     // The mesh on screen, and the one fading in over it. Two states rather than
     // one animated value because what crossfades here is a pair of bitmaps, not
@@ -485,11 +506,12 @@ internal fun ArtworkMeshBackdrop(
             // behind it, and every pixel here has to be opaque.
             .background(fallback),
     ) {
+        val phase = glowPhase.value
         val seamY = seam().toPx().coerceIn(0f, size.height)
         if (outgoing != null && mix != null) {
-            outgoing.base?.let { drawMesh(it, seamY, alpha = outgoing.baseAlpha) }
-            outgoing.overlay?.let { drawMesh(it, seamY, alpha = outgoing.alpha) }
-            mix.prepared?.mesh?.let { drawMesh(it, seamY, alpha = mix.ease()) }
+            outgoing.base?.let { drawMesh(it, seamY, alpha = outgoing.baseAlpha, phase = phase) }
+            outgoing.overlay?.let { drawMesh(it, seamY, alpha = outgoing.alpha, phase = phase) }
+            mix.prepared?.mesh?.let { drawMesh(it, seamY, alpha = mix.ease(), phase = phase) }
         } else {
             drawn.wasDrawn = true
             // Paint the selected mesh (or the regular fallback) even before the effect settles.
@@ -497,8 +519,8 @@ internal fun ArtworkMeshBackdrop(
             drawn.baseAlpha = if (!immediate && fadingToFallback) 1f - fade.value else 1f
             drawn.overlay = incoming.takeUnless { immediate }
             drawn.alpha = fade.value
-            drawn.base?.let { drawMesh(it, seamY, alpha = drawn.baseAlpha) }
-            drawn.overlay?.let { drawMesh(it, seamY, alpha = drawn.alpha) }
+            drawn.base?.let { drawMesh(it, seamY, alpha = drawn.baseAlpha, phase = phase) }
+            drawn.overlay?.let { drawMesh(it, seamY, alpha = drawn.alpha, phase = phase) }
         }
 
         // Enough of a scrim to keep white text off a bright sleeve, and no
@@ -529,7 +551,7 @@ private data class DrawnMesh(
  * first row held from there up. Two draws of one small texture, both stretched
  * by the sampler.
  */
-private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
+private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float, phase: Float) {
     if (alpha <= 0.001f) return
     val image = mesh.image
     val width = size.width.roundToInt()
@@ -546,6 +568,7 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
             alpha = alpha,
             filterQuality = FilterQuality.Low,
         )
+
     }
 
     // From the seam down: the mesh itself, stretched over whatever is left.
@@ -558,6 +581,44 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
         alpha = alpha,
         filterQuality = FilterQuality.Low,
     )
+
+    val anchors = listOf(Offset(0.18f, 0.30f), Offset(0.82f, 0.36f), Offset(0.52f, 0.82f))
+    val radius = size.maxDimension * 0.78f
+    mesh.glowColors.forEachIndexed { index, color ->
+        val angle = phase * (if (index % 2 == 0) 0.65f else -0.48f) + index * 2.1f
+        val anchor = anchors[index % anchors.size]
+        val center = Offset(
+            x = (anchor.x + 0.09f * cos(angle.toDouble()).toFloat()) * size.width,
+            y = (anchor.y + 0.08f * sin((angle * 0.8f).toDouble()).toFloat()) * size.height,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to color.copy(alpha = 0.20f),
+                    0.42f to color.copy(alpha = 0.10f),
+                    1f to Color.Transparent,
+                ),
+                center = center,
+                radius = radius,
+            ),
+            radius = radius,
+            center = center,
+            alpha = alpha,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to color.copy(alpha = 0.10f),
+                    1f to Color.Transparent,
+                ),
+                center = center,
+                radius = radius * 0.48f,
+            ),
+            radius = radius * 0.48f,
+            center = center,
+            alpha = alpha,
+        )
+    }
 }
 
 /** The shade over the blurred cover, deepening toward the controls at the foot. */
@@ -808,8 +869,20 @@ private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
         boxBlurPass(texels, scratch, MESH_TEX, MESH_TEX, MESH_BLUR_RADIUS, horizontal = true)
         boxBlurPass(scratch, texels, MESH_TEX, MESH_TEX, MESH_BLUR_RADIUS, horizontal = false)
     }
-    return ArtworkMesh(imageBitmapOf(texels, MESH_TEX, MESH_TEX))
+    val glowColors = listOf(
+        grid[0],
+        grid[cols - 1],
+        grid[(rows / 2) * cols + cols / 2],
+        grid.last(),
+    ).distinct().map(::colorFromArgb)
+    return ArtworkMesh(imageBitmapOf(texels, MESH_TEX, MESH_TEX), glowColors)
 }
+
+private fun colorFromArgb(value: Int): Color = Color(
+    red = ((value shr 16) and 0xFF) / 255f,
+    green = ((value shr 8) and 0xFF) / 255f,
+    blue = (value and 0xFF) / 255f,
+)
 
 /**
  * Every row but row 0 — the seam row [meshOf] keeps literal, for the
