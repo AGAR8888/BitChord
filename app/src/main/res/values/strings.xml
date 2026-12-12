@@ -32,7 +32,12 @@
     <string name="downloaded_songs">Downloaded songs</string>
     <string name="local_music">Local Music</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>
+    <string name="search_source_apple_music">Apple Music</string>
     <string name="search_source_addons">Addons</string>
+    <string name="settings_group_audio">AUDIO</string>
+    <string name="settings_group_playback">PLAYBACK</string>
+    <string name="settings_group_downloads_library">DOWNLOADS &amp; LIBRARY</string>
+    <string name="settings_group_appearance_general">APPEARANCE &amp; GENERAL</string>
     <string name="search_addons_none">No addons are enabled. Add one in Settings → Sources.</string>
     <string name="addon_blocked_title">Can\'t play this song</string>
     <string name="addon_blocked_quality">Audio quality on %1$s is set to %2$s. Songs from %3$s only play at Lossless — change it in Settings → Audio quality to play this one.</string>
@@ -100,7 +105,7 @@
     <string name="artists">Artists</string>
     <string name="albums">Albums</string>
     <string name="no_album_metadata">None of these tracks say what album they are from.</string>
-    <string name="search_empty">Search millions of songs.</string>
+    <string name="search_empty">Search Apple Music &amp; Your Library</string>
     <string name="recent_searches">Recent searches</string>
     <string name="clear">Clear</string>
     <string name="search_hint">Artists, Songs, Lyrics and More</string>

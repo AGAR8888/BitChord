@@ -4171,23 +4171,30 @@ fun NowPlayingScreen(
                                             // lead anywhere; the rest stay plain text.
                                             modifier = Modifier.opensPage(song.albumId, onOpenAlbum),
                                         )
-                                        ArtistCreditsMarquee(
-                                            text = song.artist,
-                                            credits = remember(song.artist, song.artists, song.artistId) {
-                                                artistCredits(song.artist, song.artists, song.artistId)
-                                            },
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontWeight = FontWeight.W500,
-                                                fontSize = 20.sp,
-                                            ),
-                                            color = artistColor,
-                                            enabled = scrolling,
-                                            // A title that's also scrolling gets to go first —
-                                            // starting together reads as clutter, so the artist
-                                            // waits a beat before it joins in.
-                                            startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
-                                            onOpenArtist = onOpenArtist,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (song.isExplicit == true) {
+                                                ExplicitBadge(color = Color.Transparent)
+                                                Spacer(Modifier.width(6.dp))
+                                            }
+                                            ArtistCreditsMarquee(
+                                                text = song.artist,
+                                                credits = remember(song.artist, song.artists, song.artistId) {
+                                                    artistCredits(song.artist, song.artists, song.artistId)
+                                                },
+                                                style = MaterialTheme.typography.titleLarge.copy(
+                                                    fontWeight = FontWeight.W500,
+                                                    fontSize = 20.sp,
+                                                ),
+                                                color = artistColor,
+                                                enabled = scrolling,
+                                                // A title that's also scrolling gets to go first —
+                                                // starting together reads as clutter, so the artist
+                                                // waits a beat before it joins in.
+                                                startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
+                                                onOpenArtist = onOpenArtist,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
                                     }
                                 }
                             }

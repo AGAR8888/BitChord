@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
 import com.music.bitchord.ui.icons.SfIcons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
@@ -167,6 +168,8 @@ fun FrostedTopBar(
     artworkPageChrome: Boolean = false,
     /** Source sampled by floating top-bar surfaces when liquid glass is off. */
     backButtonHazeState: HazeState? = null,
+    /** Plain Apple Music red chevron for Settings and its child pages. */
+    settingsChrome: Boolean = false,
     trailingTitle: String? = null,
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
@@ -288,7 +291,20 @@ fun FrostedTopBar(
             // On a pushed page the back affordance is always visible, since
             // there is no large in-list header to fall back on.
             if (onBack != null) {
-                if (useFloatingChrome) {
+                if (settingsChrome) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = if (useFloatingChrome) BAR_GUTTER else 4.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronLeft,
+                            contentDescription = stringResource(R.string.back),
+                            tint = Color(0xFFFA243C),
+                        )
+                    }
+                } else if (useFloatingChrome) {
                     ArtworkPageBackButton(
                         onClick = onBack,
                         hazeState = backButtonHazeState,

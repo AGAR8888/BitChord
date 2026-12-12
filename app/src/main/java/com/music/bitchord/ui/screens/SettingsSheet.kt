@@ -14,7 +14,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +119,6 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -141,6 +139,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -150,6 +149,7 @@ import com.music.bitchord.ui.components.languageDisplayNameRes
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.topBarContentPadding
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
 import com.music.bitchord.data.model.Account
@@ -194,7 +194,6 @@ fun SettingsScreen(
     windowWidth: Dp,
     signedIn: Boolean,
     account: Account?,
-    onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
@@ -475,7 +474,7 @@ fun SettingsScreen(
 
     // What is left after a keystroke is a different list, and the offset the
     // last one was scrolled to means nothing in it.
-    val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
+    val scrollState = rememberSaveable(section, saver = ScrollState.Saver) { ScrollState(0) }
     var isFirstSearchComposition by remember { mutableStateOf(true) }
     LaunchedEffect(searchQuery) {
         if (isFirstSearchComposition) {
@@ -492,12 +491,14 @@ fun SettingsScreen(
     val settingsPageBackground =
         if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFFF2F2F7)
         else MaterialTheme.colorScheme.background
+    val topInset = (topBarContentPadding() - contentPadding.calculateTopPadding()).coerceAtLeast(0.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(settingsPageBackground)
             .verticalScroll(scrollState)
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .padding(top = topInset),
     ) {
         SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
         if (section == null) {
@@ -509,27 +510,28 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
 
-            SearchableSettingsGroup(search) {
-                val accountTitle = stringResource(R.string.account_integrations)
-                row(accountTitle, "account", "profile", "sign in") {
-                    val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
-                    SettingsRow(
-                        icon = SfIcons.Person,
-                        iconContent = avatarUrl?.let { url ->
-                            {
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
-                                )
-                            }
-                        },
-                        title = accountTitle,
-                        subtitle = account?.email?.takeIf { it.isNotBlank() }
-                            ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
-                        onClick = onAccountScrobbling,
-                    )
+            if (signedIn) {
+                SearchableSettingsGroup(search) {
+                    val accountTitle = stringResource(R.string.account_integrations)
+                    row(accountTitle, "account", "profile", "sign in") {
+                        SettingsRow(
+                            icon = SfIcons.Person,
+                            iconContent = account?.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                                {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
+                                    )
+                                }
+                            },
+                            title = accountTitle,
+                            subtitle = account?.email?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.signed_in),
+                            onClick = onAccountScrobbling,
+                        )
+                    }
                 }
             }
 
@@ -539,7 +541,7 @@ fun SettingsScreen(
             // above lists that as the module's own row now. Lossless itself is no
             // longer a setting at all — see
             // [SourceResolver.requestForNow][com.music.bitchord.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
+            SearchableSettingsGroup(search, header = stringResource(R.string.settings_group_audio)) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
                 row(sourceTitle, sourceSubtitle, "addon", "lossless") {
@@ -1974,29 +1976,17 @@ fun SettingsScreen(
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
-                            }
+                            AndroidView(
+                                factory = { ctx ->
+                                    android.widget.ImageView(ctx).apply {
+                                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                                        setImageResource(option.iconRes)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .clip(RoundedCornerShape(22.dp)),
+                            )
                             Text(
                                 text = stringResource(option.labelRes),
                                 textAlign = TextAlign.Center,
@@ -2512,7 +2502,7 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(12.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -2637,7 +2627,10 @@ private inline fun SearchableSettingsGroup(
 internal fun SettingsPageTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.displayLarge,
+        style = MaterialTheme.typography.displayLarge.copy(
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Bold,
+        ),
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
     )
@@ -2917,7 +2910,7 @@ internal fun Chevron() {
     Icon(
         SfIcons.ChevronRight,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        tint = Color(0xFFFA243C),
         modifier = Modifier.size(20.dp),
     )
 }
@@ -3077,8 +3070,38 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
 private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
-    SettingsGroup {
-        SettingsCategory.entries.forEachIndexed { index, category ->
+    SettingsCategoryGroup(R.string.settings_group_playback, listOf(SettingsCategory.PLAYBACK), onOpen)
+    SettingsCategoryGroup(
+        R.string.settings_group_downloads_library,
+        listOf(
+            SettingsCategory.DOWNLOADS,
+            SettingsCategory.CONTENT_PREFERENCES,
+            SettingsCategory.LOCAL_MUSIC,
+            SettingsCategory.STORAGE,
+        ),
+        onOpen,
+    )
+    SettingsCategoryGroup(
+        R.string.settings_group_appearance_general,
+        listOf(
+            SettingsCategory.APPEARANCE,
+            SettingsCategory.PERFORMANCE,
+            SettingsCategory.YOUR_DATA,
+            SettingsCategory.MISCELLANEOUS,
+            SettingsCategory.LANGUAGE,
+        ),
+        onOpen,
+    )
+}
+
+@Composable
+private fun SettingsCategoryGroup(
+    header: Int,
+    categories: List<SettingsCategory>,
+    onOpen: (SettingsCategory) -> Unit,
+) {
+    SettingsGroup(header = stringResource(header)) {
+        categories.forEachIndexed { index, category ->
             if (index > 0) RowDivider()
             SettingsRow(
                 icon = category.icon,
@@ -3104,11 +3127,13 @@ fun SettingsChoicePage(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
+    val topInset = (topBarContentPadding() - contentPadding.calculateTopPadding()).coerceAtLeast(0.dp)
     Column(
         modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .padding(top = topInset),
     ) {
         SettingsPageTitle(stringResource(choice.title))
         when (choice) {

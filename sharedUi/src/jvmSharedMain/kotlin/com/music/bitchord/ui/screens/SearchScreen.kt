@@ -164,8 +164,8 @@ fun SearchScreen(
     /** Files on the device are a running order to play through, not a station seed. */
     onLibrarySongClick: (List<Song>, Int) -> Unit = onSongClick,
     /**
-     * The YouTube / Library switcher, full width at the head of the page. Up
-     * only while the field is empty: once something is typed the page is
+     * The Apple Music / Library switcher, full width at the head of the page.
+     * Up only while the field is empty: once something is typed the page is
      * about the results, and the switcher would just push them down.
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
@@ -216,20 +216,44 @@ fun SearchScreen(
         // the search field sits cleanly below the bar instead of overlapping it.
         Column(modifier = Modifier.padding(top = topPadding)) {
             if (showField) {
-                SearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onSubmit = onSubmit,
-                    focusRequester = focusRequester,
-                    placeholder = if (searchingLibrary) {
-                        stringResource(Res.string.search_library_hint)
-                    } else if (searchingAddons) {
-                        stringResource(Res.string.search_addons_hint)
-                    } else {
-                        stringResource(Res.string.search_hint)
-                    },
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SearchField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        onSubmit = onSubmit,
+                        focusRequester = focusRequester,
+                        placeholder = if (searchingLibrary) {
+                            stringResource(Res.string.search_library_hint)
+                        } else if (searchingAddons) {
+                            stringResource(Res.string.search_addons_hint)
+                        } else {
+                            stringResource(Res.string.search_hint)
+                        },
+                        modifier = Modifier.weight(1f),
+                        backgroundColor = Color(0xFF1C1C1E),
+                        textColor = Color.White,
+                        placeholderColor = Color(0xFF8E8E93),
+                        cursorColor = Color(0xFFFA243C),
+                        iconTint = Color(0xFF8E8E93),
+                    )
+                    Text(
+                        text = stringResource(Res.string.cancel),
+                        color = Color(0xFFFA243C),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .clickable {
+                                onQueryChange("")
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }
+                            .padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
+                    )
+                }
             }
             if (sourceSwitcher != null) {
                 AnimatedVisibility(

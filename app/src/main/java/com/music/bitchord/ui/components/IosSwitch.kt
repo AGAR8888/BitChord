@@ -43,9 +43,8 @@ import com.music.bitchord.ui.haptics.rememberHaptics
  * over on every scroll frame.
  *
  * It takes Material3's `Switch` call shape so a settings row adopts it by name
- * alone. [thumbContent] and [colors] are accepted and ignored: on is iOS green
- * whatever the theme's accent — the one place the platform keeps its own
- * colour, and the reason it reads as a switch.
+ * alone. [thumbContent] and [colors] are accepted and ignored: on is Apple
+ * Music red, whatever the theme's accent.
  *
  * A null [onCheckedChange] makes it a read-out, the way M3's does: the row
  * around it owns the tap.
@@ -82,7 +81,6 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFFFF375F)
             checked -> Color(0xFFFA243C)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
         },
